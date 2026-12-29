@@ -20,19 +20,19 @@ button,.file{font-weight:700;cursor:pointer;box-shadow:0 3px 0 var(--i);white-sp
 <main><nav id="nav"></nav><section id="v"></section><div id="st">Siap. Isi API key di Pengaturan.</div></main>
 <script>
 const $=i=>document.getElementById(i),say=t=>$('st').textContent=t;
-let P={id:1,sub:true,wm:'',ratio:'9:16',res:720,h:0,m:1,s:0,title:'',genre:'Romantis & Drama',idea:'',chars:[],scenes:[],tts:'',img:'',txt:'gemini-flash-latest',part:5},tab='Naskah',db,key='',music,stop=false;
+let P={id:1,sub:true,wm:'',ratio:'9:16',res:720,h:0,m:1,s:0,title:'',genre:'Romantis & Drama',idea:'',chars:[],scenes:[],tts:'',img:'',txt:'gemini-flash-latest',part:5},tab='Naskah',db,key='',music,stop=false,busy=false;
 try{key=localStorage.k||''}catch(e){}
 const idb=()=>new Promise(r=>{const q=indexedDB.open('dramasaleh',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>r(q.result);q.onerror=()=>r()});
 let tm;const save=()=>{clearTimeout(tm);tm=setTimeout(()=>db&&db.transaction('p','readwrite').objectStore('p').put({...P,date:Date.now()},P.id),300)};
 const el=(tag,o={},...k)=>{const e=Object.assign(document.createElement(tag),o);e.append(...k);return e};
-const btn=(t,f,c='')=>el('button',{textContent:t,className:c,onclick:async()=>{try{await f()}catch(e){say('Gagal: '+e.message)}}});
+const btn=(t,f,c='')=>el('button',{textContent:t,className:c,onclick:async()=>{if(busy&&t!='Hentikan')return say('Tunggu render selesai atau tekan Hentikan');try{await f()}catch(e){say('Gagal: '+e.message)}}});
 const file=(t,a,f)=>el('label',{className:'file'},t,el('input',{type:'file',accept:a,hidden:true,onchange:e=>e.target.files[0]&&f(e.target.files[0])}));
 const field=(o,k,ph,rows=2)=>el('textarea',{rows,placeholder:ph,value:o[k]||'',oninput:e=>{o[k]=e.target.value;save()}});
 const url=b=>URL.createObjectURL(b);
 const total=()=>Math.min(18000,Math.max(15,P.h*3600+P.m*60+ +P.s));
 async function api(model,body){if(!key)throw Error('API key belum diisi');const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(r.status==429?'Kuota gratis habis atau model ini berbayar. '+j.error.message:j.error.message);return j.candidates?.[0]?.content?.parts||[]}
 async function models(){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',{headers:{'x-goog-api-key':key}}),j=await r.json();if(!r.ok)throw Error(j.error.message);const n=j.models.map(x=>x.name.slice(7));P.tts=n.find(x=>/flash.*tts/.test(x))||'';P.img=n.find(x=>/flash.*image/.test(x))||'';save();draw();say('Terhubung. TTS: '+(P.tts||'tidak ada')+', gambar: '+(P.img||'tidak ada'))}
-$('gen').onclick=async()=>{try{say('Menulis naskah…');const n=Math.min(60,Math.max(2,Math.ceil(total()/10)));
+$('gen').onclick=async()=>{if(busy)return;try{say('Menulis naskah…');const n=Math.min(60,Math.max(2,Math.ceil(total()/10)));
 const t=await api(P.txt,{contents:[{parts:[{text:`Tulis drama ${P.genre} berbahasa Indonesia, judul "${P.title}", ide: ${P.idea}. Karakter tetap: ${JSON.stringify(P.chars.map(c=>[c.name,c.desc]))}. Buat ${n} adegan. Balas JSON array: [{"title":"","narration":"narasi/dialog","prompt":"english image prompt with camera angle and lighting"}]`}]}],generationConfig:{responseMimeType:'application/json'}});
 const a=JSON.parse(t.map(x=>x.text||'').join(''));if(P.scenes.length&&!confirm('Ganti semua adegan?'))return say('Dibatalkan');P.scenes=a.map(x=>({...x,dur:total()/a.length}));tab='Adegan';save();draw();say(a.length+' adegan dibuat')}catch(e){say('Gagal: '+e.message)}};
 const full=s=>`${s.prompt}. Aspect ratio ${P.ratio}. Keep identical face, hair, skin tone and outfit: `+P.chars.map(c=>c.name+': '+c.desc).join('; ');
@@ -59,15 +59,15 @@ const want=P.scenes.reduce((a,s)=>a+ +s.dur,0),k=total()/want;
 for(const [i,s] of P.scenes.entries()){if(stop)break;let m,a,d=s.dur*k;
 if(s.media){const v=s.media.type.startsWith('video');m=el(v?'video':'img',{src:url(s.media),muted:true,loop:true,playsInline:true});await(v?m.play():m.decode())}
 if(s.audio){a=await play(s.audio);d=Math.max(d,a.buffer.duration);a.start()}
-const t0=performance.now();let t=0;
-while(t<d&&!stop){t=(performance.now()-t0)/1000;g.fillStyle='#000';g.fillRect(0,0,W,H);
+const t0=performance.now();let t=0,cut=0;
+while(t<d&&!stop){t=(performance.now()-t0)/1000;if(used+t-cut>=P.part*60){await end();start();cut=used+t}g.fillStyle='#000';g.fillRect(0,0,W,H);
 if(m){const mw=m.videoWidth||m.naturalWidth,mh=m.videoHeight||m.naturalHeight,z=Math.max(W/mw,H/mh)*(m.tagName=='IMG'?1+.12*(i%2?1-t/d:t/d):1);g.drawImage(m,(W-mw*z)/2,(H-mh*z)/2,mw*z,mh*z)}
 const words=(s.narration||'').split(/\s+/),per=10,txt=words.slice(Math.floor(Math.min(t/(a?a.buffer.duration:d),.999)*words.length/per)*per).slice(0,per);
 g.font=`bold ${W/24}px sans-serif`;g.textAlign='center';g.lineWidth=W/150;g.fillStyle='#fff';if(P.sub)for(let l=0;l<2;l++){const x=txt.slice(l*5,l*5+5).join(' '),y=H*.84+l*W/18;g.strokeText(x,W/2,y,W*.92);g.fillText(x,W/2,y,W*.92)}
 if(P.wm){g.font=`bold ${W/30}px sans-serif`;g.textAlign='right';g.fillStyle='#ffd21f';g.fillText(P.wm,W*.96,H*.05)}
 g.globalAlpha=Math.max(0,1-t/.5);g.fillStyle='#000';g.fillRect(0,0,W,H);g.globalAlpha=1;
 say(`Merender adegan ${i+1}/${P.scenes.length} (${Math.round(t)}/${Math.round(d)} dtk)`);await new Promise(r=>setTimeout(r,33))}
-m?.pause?.();a?.stop();used+=t;if(used>=P.part*60&&i<P.scenes.length-1&&!stop){await end();used=0;start()}}
+m?.pause?.();a?.stop();used+=t-cut}
 await end();bg?.stop();lock?.release();ac.close();say(stop?'Render dihentikan, bagian yang sudah direkam tersimpan di bawah':'Render selesai')}
 function draw(){$('nav').replaceChildren(...['Proyek','Naskah','Karakter','Adegan','Render','Pengaturan'].map(t=>btn(t,()=>{tab=t;draw()},t==tab?'on':'')));
 for(const [id,k,list] of [['ratio','ratio',['9:16','16:9','1:1']],['res','res',[720,1080,1440,2160]]])$(id).replaceChildren(...list.map(x=>btn(k=='res'?({1440:'2K',2160:'4K'}[x]||x+'p'):x,()=>{P[k]=x;save();draw()},P[k]==x?'on':'')));
@@ -80,7 +80,7 @@ P.scenes.forEach((s,i)=>{const move=d=>{const j=i+d;if(P.scenes[j]){[P.scenes[i]
 card(el('b',{textContent:`Adegan ${i+1}: ${s.title||''}`}),s.media?el(s.media.type.startsWith('video')?'video':'img',{className:'pv w',src:url(s.media),controls:true}):'',field(s,'prompt','Prompt gambar'),field(s,'narration','Narasi'),s.audio?el('audio',{controls:true,src:url(s.audio)}):'',
 row('Durasi',el('input',{type:'number',min:1,value:Math.round(s.dur),onchange:e=>{s.dur=+e.target.value||10;save()}}),el('select',{onchange:e=>{s.voice=e.target.value;save()}},...['Kore','Puck','Charon','Zephyr','Fenrir','Aoede'].map(n=>el('option',{textContent:n,selected:n==s.voice})))),
 row(btn('Buat gambar',()=>image(s),'go'),btn('Buat suara',()=>voice(s),'go'),btn('Salin prompt',async()=>{await navigator.clipboard.writeText(full(s));say('Prompt disalin')}),file('Unggah gambar/video','image/*,video/*',f=>{s.media=f;save();draw()}),btn('↑',()=>move(-1)),btn('↓',()=>move(1)),btn('Gandakan',()=>{P.scenes.splice(i+1,0,{...s});save();draw()}),btn('Hapus',()=>{if(confirm('Hapus adegan?')){P.scenes.splice(i,1);save();draw()}})))})}
-if(tab=='Render')card(row(el('label',{},el('input',{type:'checkbox',checked:P.sub,onchange:e=>{P.sub=e.target.checked;save()}}),' Subtitle'),el('input',{placeholder:'Teks watermark',value:P.wm,oninput:e=>{P.wm=e.target.value;save()}}),btn('Unduh subtitle .srt',srt)),row(file('Musik latar','audio/*',f=>{music=f;say('Musik dipilih')}),'Pecah video tiap',el('input',{type:'number',min:1,max:15,value:P.part,onchange:e=>{P.part=+e.target.value||5;save()}}),'menit'),el('p',{textContent:'Perekaman berjalan seiring waktu: video 1 jam butuh 1 jam. Biarkan layar menyala dan tab tetap terbuka. 4K butuh perangkat kuat.'}),row(btn('Render video',render,'go'),btn('Hentikan',()=>{stop=true})),el('canvas',{id:'cv'}),el('div',{id:'out'}));
+if(tab=='Render')card(row(el('label',{},el('input',{type:'checkbox',checked:P.sub,onchange:e=>{P.sub=e.target.checked;save()}}),' Subtitle'),el('input',{placeholder:'Teks watermark',value:P.wm,oninput:e=>{P.wm=e.target.value;save()}}),btn('Unduh subtitle .srt',srt)),row(file('Musik latar','audio/*',f=>{music=f;say('Musik dipilih')}),'Pecah video tiap',el('input',{type:'number',min:1,max:15,value:P.part,onchange:e=>{P.part=+e.target.value||5;save()}}),'menit'),el('p',{textContent:'Perekaman berjalan seiring waktu: video 1 jam butuh 1 jam. Biarkan layar menyala dan tab tetap terbuka. 4K butuh perangkat kuat.'}),row(btn('Render video',async()=>{busy=true;try{await render()}finally{busy=false}},'go'),btn('Hentikan',()=>{stop=true})),el('canvas',{id:'cv'}),el('div',{id:'out'}));
 if(tab=='Pengaturan')card('API key Gemini (dari aistudio.google.com)',el('input',{type:'password',className:'w',value:key,onchange:e=>{key=e.target.value.trim();try{localStorage.k=key}catch(x){}}}),btn('Tes dan deteksi model',models,'go'),...['txt','tts','img'].map((k,i)=>el('div',{},['Model naskah','Model suara','Model gambar'][i],field(P,k,'',1))))}
 function sync(){for(const k of ['h','m','s','title','genre','idea']){$(k).value=P[k];$(k).oninput=e=>{P[k]=e.target.value;save()}}draw()}
 async function batch(key,fn){const list=P.scenes.filter(s=>!s[key]);if(!confirm(`Proses ${list.length} adegan? Ini memakai kuota API.`))return;for(const s of list)await fn(s);say('Selesai')}

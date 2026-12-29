@@ -17,5 +17,5 @@ Ambil di aistudio.google.com dan isi di tab Pengaturan. Key disimpan di browser.
 ## Batasan
 - Video dibuat dari gambar bergerak atau klip unggahan, bukan video generatif AI.
 - Kuota gratis Gemini terbatas; model gambar bisa berbayar.
-- Render berjalan waktu nyata; pemecahan file terjadi di batas adegan.
+- Render berjalan waktu nyata; video panjang dipecah otomatis per bagian.
 - Data proyek hanya ada di perangkat ini: rutin pakai **Cadangkan**.
